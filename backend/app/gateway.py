@@ -74,20 +74,20 @@ async def _run_pipeline(
 
             # --- Diagnostic logging ---
             words = whisper_result["words"]
-            logger.warning(
+            logger.debug(
                 "[DIAG] Whisper returned %d words, duration=%.2f",
                 len(words), whisper_result["duration"],
             )
             if words:
-                logger.warning(
-                    "[DIAG] Word timestamps — first: start=%.3f end=%.3f (%s) | last: start=%.3f end=%.3f (%s)",
-                    words[0].start, words[0].end, words[0].word,
-                    words[-1].start, words[-1].end, words[-1].word,
+                logger.debug(
+                    "[DIAG] Word timestamps — first: start=%.3f end=%.3f | last: start=%.3f end=%.3f",
+                    words[0].start, words[0].end,
+                    words[-1].start, words[-1].end,
                 )
                 unique_starts = set(w.start for w in words)
                 if len(unique_starts) <= 1:
-                    logger.warning("[DIAG] ALL word timestamps have the same start value: %s", unique_starts)
-            logger.warning(
+                    logger.debug("[DIAG] ALL word timestamps have the same start value: %s", unique_starts)
+            logger.debug(
                 "[DIAG] slide_timestamps=%s, total_slides=%d",
                 list(metadata.slide_timestamps), metadata.total_slides,
             )
@@ -102,10 +102,9 @@ async def _run_pipeline(
             )
 
             for sid, st in indexed.items():
-                logger.warning(
-                    "[DIAG] %s: range=[%.2f, %.2f) words=%d text=%s",
+                logger.debug(
+                    "[DIAG] %s: range=[%.2f, %.2f) words=%d",
                     sid, st.start_time, st.end_time, len(st.words),
-                    repr(st.text[:80]) if st.text else "(empty)",
                 )
 
             # Extract slide text from PDF (if provided) for SLIDE_READING detection
