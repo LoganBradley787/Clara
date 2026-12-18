@@ -2,17 +2,13 @@ import asyncio
 import json
 import logging
 import re
-import snowflake.connector
+import anthropic
 from collections import Counter, defaultdict
 from typing import Dict, List, Optional, Set, Tuple
 
 from app.config import (
-    SNOWFLAKE_ACCOUNT,
-    SNOWFLAKE_USER,
-    SNOWFLAKE_PASSWORD,
-    SNOWFLAKE_ROLE,
-    SNOWFLAKE_WAREHOUSE,
-    CORTEX_MODEL,
+    ANTHROPIC_API_KEY,
+    CLAUDE_MODEL,
 )
 from app.models import (
     CoachingTip,
@@ -284,70 +280,57 @@ def _build_evidence_section(
 
 
 # ---------------------------------------------------------------------------
-# Snowflake connection
+# Claude client
 # ---------------------------------------------------------------------------
 
 
-def _get_snowflake_connection() -> snowflake.connector.SnowflakeConnection:
-    return snowflake.connector.connect(
-        account=SNOWFLAKE_ACCOUNT,
-        user=SNOWFLAKE_USER,
-        password=SNOWFLAKE_PASSWORD,
-        role=SNOWFLAKE_ROLE,
-        warehouse=SNOWFLAKE_WAREHOUSE,
-    )
+def _get_claude_client() -> anthropic.Anthropic:
+    if not ANTHROPIC_API_KEY:
+        raise RuntimeError("ANTHROPIC_API_KEY is not set")
+    return anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 
 
 # ---------------------------------------------------------------------------
-# Cortex SQL call
+# Claude Messages API call
 # ---------------------------------------------------------------------------
 
 
-def _call_cortex(
-    conn: snowflake.connector.SnowflakeConnection,
+def _call_claude(
+    client: anthropic.Anthropic,
     system_prompt: str,
     user_prompt: str,
 ) -> str:
     messages = [
-        {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_prompt},
     ]
-    return _call_cortex_messages(conn, messages)
+    return _call_claude_messages(client, system_prompt, messages)
 
 
-def _call_cortex_messages(
-    conn: snowflake.connector.SnowflakeConnection,
+def _call_claude_messages(
+    client: anthropic.Anthropic,
+    system_prompt: str,
     messages: List[Dict],
-    max_tokens: int = 1024,
-    temperature: float = 0.1,
+    max_tokens: int = 16000,
+    effort: str = "medium",
 ) -> str:
-    options = {"temperature": temperature, "max_tokens": max_tokens}
+    response = client.messages.create(
+        model=CLAUDE_MODEL,
+        max_tokens=max_tokens,
+        system=system_prompt,
+        messages=messages,
+        output_config={"effort": effort},
+    )
 
-    query = "SELECT SNOWFLAKE.CORTEX.COMPLETE(%(model)s, PARSE_JSON(%(messages)s), PARSE_JSON(%(options)s))"
-    cursor = conn.cursor()
-    try:
-        cursor.execute(
-            query,
-            {
-                "model": CORTEX_MODEL,
-                "messages": json.dumps(messages),
-                "options": json.dumps(options),
-            },
-        )
-        row = cursor.fetchone()
-    finally:
-        cursor.close()
+    if response.stop_reason == "refusal":
+        raise RuntimeError("Claude declined the request (stop_reason: refusal)")
+    if response.stop_reason == "max_tokens":
+        raise RuntimeError("Claude response was cut off (stop_reason: max_tokens)")
 
-    if row is None:
-        raise RuntimeError("Cortex COMPLETE returned no result")
+    text = "".join(block.text for block in response.content if block.type == "text")
+    if not text:
+        raise RuntimeError("Claude returned no text content")
 
-    result = row[0]
-    if isinstance(result, str):
-        parsed = json.loads(result)
-    else:
-        parsed = result
-
-    return parsed["choices"][0]["messages"]
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -583,7 +566,7 @@ async def generate_llm_feedback(
     slide_texts: Dict[str, str],
 ) -> Tuple[Dict[str, SlideFeedback], Dict[str, SlideObservations]]:
     """
-    Generate per-slide LLM feedback and observations via Snowflake Cortex.
+    Generate per-slide LLM feedback and observations via Claude.
     Uses pre-computed evidence to ground LLM analysis and post-validates output.
     Returns (feedback_dict, observations_dict).
     """
@@ -602,7 +585,7 @@ async def generate_llm_feedback(
         pdf_text = slide_texts.get(slide_id, "").strip()
         similarities[slide_id] = _compute_text_similarity(slide.text, pdf_text)
 
-    conn = await asyncio.to_thread(_get_snowflake_connection)
+    client = await asyncio.to_thread(_get_claude_client)
 
     try:
         total_slides = len(slide_transcript)
@@ -634,7 +617,7 @@ async def generate_llm_feedback(
 
             try:
                 raw = await asyncio.to_thread(
-                    _call_cortex, conn, SYSTEM_PROMPT, user_prompt
+                    _call_claude, client, SYSTEM_PROMPT, user_prompt
                 )
                 feedback_items, obs_items = _parse_and_validate(
                     raw, slide, cross_slide_reps, pdf_text, sim
@@ -645,7 +628,7 @@ async def generate_llm_feedback(
                 )
                 try:
                     raw = await asyncio.to_thread(
-                        _call_cortex, conn, SYSTEM_PROMPT, user_prompt
+                        _call_claude, client, SYSTEM_PROMPT, user_prompt
                     )
                     feedback_items, obs_items = _parse_and_validate(
                         raw, slide, cross_slide_reps, pdf_text, sim
@@ -661,7 +644,7 @@ async def generate_llm_feedback(
             feedback_result[slide_id] = SlideFeedback(feedback=feedback_items)
             obs_result[slide_id] = SlideObservations(observations=obs_items)
     finally:
-        conn.close()
+        client.close()
 
     return feedback_result, obs_result
 
@@ -728,17 +711,17 @@ async def generate_coaching_summary(
 ) -> List[CoachingTip]:
     """Generate 3 prioritized coaching tips from the full presentation results."""
     context = _build_coaching_context(results)
-    conn = await asyncio.to_thread(_get_snowflake_connection)
+    client = await asyncio.to_thread(_get_claude_client)
     try:
         raw = await asyncio.to_thread(
-            _call_cortex, conn, COACHING_SYSTEM_PROMPT, context
+            _call_claude, client, COACHING_SYSTEM_PROMPT, context
         )
         return _parse_coaching_tips(raw, results)
     except Exception as exc:
         logger.warning("Coaching summary generation failed: %s", exc)
         return []
     finally:
-        conn.close()
+        client.close()
 
 
 def _humanize_slide_refs(text: str) -> str:
@@ -816,21 +799,19 @@ async def generate_chat_response(
     context = _build_coaching_context(results)
     system_prompt = CHAT_SYSTEM_TEMPLATE.format(context=context)
 
-    messages: List[Dict[str, str]] = [
-        {"role": "system", "content": system_prompt},
-    ]
+    messages: List[Dict[str, str]] = []
     for msg in chat_history:
         messages.append({"role": msg["role"], "content": msg["content"]})
     messages.append({"role": "user", "content": user_message})
 
-    conn = await asyncio.to_thread(_get_snowflake_connection)
+    client = await asyncio.to_thread(_get_claude_client)
     try:
         raw = await asyncio.to_thread(
-            _call_cortex_messages, conn, messages, max_tokens=1024, temperature=0.3
+            _call_claude_messages, client, system_prompt, messages, effort="low"
         )
         return raw.strip()
     except Exception as exc:
         logger.warning("Chat response generation failed: %s", exc)
         raise
     finally:
-        conn.close()
+        client.close()
