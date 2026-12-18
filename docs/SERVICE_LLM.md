@@ -1,79 +1,61 @@
-# Clara — Snowflake LLM Service Specification
+# Clara — Claude LLM Service Specification
 
-This module generates structured, per-slide speaking feedback using Snowflake Cortex REST API. It is the only component that makes LLM calls.
+This module generates structured, per-slide speaking feedback using the Claude API (Anthropic). It is the only component that makes LLM calls.
 
 Implemented as a Python module within the FastAPI application: `app/llm_feedback.py`
 
 ---
 
-## Snowflake Cortex Usage
+## Claude API Usage
 
 ### API Endpoint
 
-Snowflake Cortex REST API — Complete endpoint.
+Claude Messages API, called through the official `anthropic` Python SDK.
 
 **Base URL:**
 ```
-https://<account>.snowflakecomputing.com/api/v2/cortex/inference:complete
+https://api.anthropic.com/v1/messages
 ```
 
-**Authentication:** Bearer token (JWT or OAuth token from Snowflake)
+**Authentication:** API key (sent by the SDK)
 
 **Required environment variables:**
 ```
-SNOWFLAKE_ACCOUNT=<account_identifier>
-SNOWFLAKE_USER=<username>
-SNOWFLAKE_PASSWORD=<password>
-SNOWFLAKE_ROLE=<role>        # e.g., CORTEX_USER_ROLE
-SNOWFLAKE_WAREHOUSE=<warehouse>
+ANTHROPIC_API_KEY=<api_key>
 ```
 
 ### Request Format
 
 ```json
 {
-  "model": "mistral-large2",
+  "model": "claude-haiku-5-5",
+  "system": "...",
   "messages": [
-    {
-      "role": "system",
-      "content": "..."
-    },
     {
       "role": "user",
       "content": "..."
     }
   ],
-  "temperature": 0.3,
-  "max_tokens": 1024
+  "max_tokens": 16000,
+  "output_config": {"effort": "medium"}
 }
 ```
 
-**Model selection:** Use `mistral-large2` or `llama3.1-70b` (available on Cortex). Prefer `mistral-large2` for better instruction following. Make model configurable via environment variable `CORTEX_MODEL`.
+**Model selection:** Use `claude-haiku-5-5`. Make model configurable via environment variable `CLAUDE_MODEL`.
 
-**Temperature:** 0.1 — very low for maximum consistency. Pre-computed evidence grounds the LLM so creativity is not needed.
+**Temperature:** Not sent — `claude-haiku-5-5` rejects non-default sampling parameters. Pre-computed evidence grounds the LLM so creativity is not needed.
+
+**Effort:** `medium` for per-slide feedback and the coaching summary, `low` for chat. Thinking is left at the model default (adaptive).
 
 ### Authentication Flow
 
-1. Generate a JWT token using Snowflake key-pair authentication, OR
-2. Use username/password to get a session token via Snowflake's token endpoint
-
-For hackathon simplicity, use the Snowflake Python connector to obtain a session token:
+Create the SDK client with the API key from the environment. If `ANTHROPIC_API_KEY` is not set, raise an exception before any call is made:
 
 ```python
-import snowflake.connector
-import requests
+import anthropic
 
-conn = snowflake.connector.connect(
-    account=SNOWFLAKE_ACCOUNT,
-    user=SNOWFLAKE_USER,
-    password=SNOWFLAKE_PASSWORD,
-    role=SNOWFLAKE_ROLE,
-    warehouse=SNOWFLAKE_WAREHOUSE
-)
-token = conn.rest.token
+client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
 ```
-
-Then use `Authorization: Bearer {token}` on Cortex REST calls.
 
 ---
 
@@ -229,7 +211,7 @@ The `{evidence_section}` is dynamically built and includes:
 
 ### Temperature
 
-`0.1` — lowered from 0.3 for maximum consistency. The pre-computed evidence reduces the need for LLM creativity.
+Not sent — `claude-haiku-5-5` rejects non-default sampling parameters. The pre-computed evidence reduces the need for LLM creativity.
 
 ---
 
@@ -385,11 +367,13 @@ Every slide in the input must have a corresponding entry in the output, even if 
 
 | Error | Handling |
 |-------|----------|
-| Cortex API returns non-200 | Retry once after 2 seconds. If still failing, raise exception (pipeline marks presentation as `failed`) |
+| Claude API returns an error | The SDK retries retryable errors (2 retries by default). If still failing, raise exception (pipeline marks presentation as `failed`) |
+| Claude declines the request (`stop_reason: refusal`) | Raise exception (pipeline marks presentation as `failed`) |
+| Response cut off (`stop_reason: max_tokens`) | Raise exception (pipeline marks presentation as `failed`) |
 | LLM returns invalid JSON | Retry once with same prompt. If still invalid, return empty feedback for that slide |
 | LLM returns too many items | Truncate to 2 |
 | LLM returns banned phrases | Filter them out silently |
-| Cortex rate limit (429) | Wait 5 seconds, retry once |
+| Claude rate limit (429) | Retried by the SDK (see above) |
 | Empty slide (no transcript) | Skip LLM call, return `{"feedback": []}` |
 
 ---
@@ -408,7 +392,7 @@ Every slide in the input must have a corresponding entry in the output, even if 
 
 ## Coaching Summary Generation
 
-After all per-slide feedback is generated and results are aggregated, a single additional Cortex call generates an overall coaching summary.
+After all per-slide feedback is generated and results are aggregated, a single additional Claude call generates an overall coaching summary.
 
 ### Input
 The full aggregated results: all slide transcripts, metrics, per-slide feedback, overall metrics, and expectations.
@@ -441,7 +425,7 @@ The chat system prompt includes:
 - Presentation expectations (tone, context, duration)
 
 ### Conversation History
-Maintained in-memory as a list of `{role, content}` dicts on the presentation record. History is included in each Cortex call so the LLM can maintain conversational coherence.
+Maintained in-memory as a list of `{role, content}` dicts on the presentation record. History is included in each Claude call so the LLM can maintain conversational coherence.
 
 ### Rules
 - Reference specific transcript data when answering
@@ -451,10 +435,10 @@ Maintained in-memory as a list of `{role, content}` dicts on the presentation re
 
 ---
 
-## Snowflake Compliance
+## Claude Compliance
 
-- All LLM inference MUST go through Snowflake Cortex
-- No direct calls to OpenAI, Anthropic, or other LLM providers for feedback generation
+- All LLM inference MUST go through the Claude API
+- No direct calls to OpenAI or other LLM providers for feedback generation
 - OpenAI is used ONLY for Whisper transcription (separate concern, not LLM feedback)
-- The Snowflake account, credentials, and model must be configurable via environment variables
-- No Snowflake data is persisted — all calls are stateless inference requests
+- The API key and model must be configurable via environment variables
+- Clara does not persist LLM data — all calls are stateless inference requests

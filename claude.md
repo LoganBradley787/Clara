@@ -23,7 +23,7 @@ The `docs/` folder is the single source of truth. You must read and follow these
 | `docs/DATA_SCHEMAS.md` | **CRITICAL** | All data structures — Pydantic models must match exactly |
 | `docs/PIPELINE.md` | **CRITICAL** | Processing pipeline — implement step-by-step |
 | `docs/SERVICE_MANUAL.md` | **CRITICAL** | Manual analytics module specification |
-| `docs/SERVICE_LLM.md` | **CRITICAL** | Snowflake Cortex LLM module specification |
+| `docs/SERVICE_LLM.md` | **CRITICAL** | Claude LLM module specification |
 | `docs/DESIGN_DOC.md` | Context | System philosophy and constraints |
 | `docs/ARCHITECTURE.md` | Context | Component breakdown and data flow |
 | `docs/REPO_STRUCTURE.md` | Context | File layout and naming conventions |
@@ -40,15 +40,15 @@ The `docs/` folder is the single source of truth. You must read and follow these
 - **Do not remove fields** from API responses that are in the spec.
 - If you believe the spec needs a change, update the relevant doc first, then implement.
 
-### Snowflake Cortex Requirement
-- All LLM inference MUST go through Snowflake Cortex REST API (`docs/SERVICE_LLM.md`).
-- No direct calls to OpenAI, Anthropic, or any other LLM provider for feedback generation.
+### Claude Requirement
+- All LLM inference MUST go through the Claude API via the official `anthropic` SDK (`docs/SERVICE_LLM.md`).
+- No direct calls to OpenAI or any other LLM provider for feedback generation.
 - OpenAI is used ONLY for Whisper transcription — this is a separate concern, not LLM feedback.
-- Model, account, and credentials must be configurable via environment variables.
+- Model and API key must be configurable via environment variables.
 
 ### Service Separation
 - Manual analytics (`app/manual_analytics.py`) is pure computation. No LLM calls. No network I/O.
-- LLM feedback (`app/llm_feedback.py`) handles all Snowflake Cortex calls. No manual metric computation.
+- LLM feedback (`app/llm_feedback.py`) handles all Claude API calls. No manual metric computation.
 - These two modules must remain independent. They run in parallel via `asyncio.gather`.
 - The aggregator (`app/aggregator.py`) merges their outputs. It does not compute or call APIs.
 
@@ -83,7 +83,7 @@ backend/
 │   ├── transcriber.py       # OpenAI Whisper API client
 │   ├── indexer.py           # Slide-timestamp word mapping
 │   ├── manual_analytics.py  # Objective metrics computation
-│   ├── llm_feedback.py      # Snowflake Cortex client
+│   ├── llm_feedback.py      # Claude client
 │   ├── aggregator.py        # Merges metrics + feedback
 │   ├── models.py            # Pydantic models for all schemas
 │   └── config.py            # Environment variable loading
@@ -91,7 +91,8 @@ backend/
     ├── __init__.py
     ├── test_indexer.py
     ├── test_manual_analytics.py
-    └── test_aggregator.py
+    ├── test_aggregator.py
+    └── test_llm_feedback.py
 ```
 
 ---
@@ -116,7 +117,7 @@ When implementing any module, verify:
 
 - Do not add a database, ORM, or persistence layer.
 - Do not add authentication or session management.
-- Do not call OpenAI, Anthropic, or any LLM provider other than Snowflake Cortex for feedback.
+- Do not call OpenAI or any LLM provider other than Claude (Anthropic API) for feedback.
 - Do not add WebSocket endpoints or SSE — polling only.
 - Do not invent API endpoints not in `docs/API_SPEC.md`.
 - Do not guess at schema structures — read `docs/DATA_SCHEMAS.md`.

@@ -50,8 +50,8 @@
 │       ┌────────┴────────┐                              │
 │       ▼                 ▼                              │
 │  ┌──────────┐    ┌──────────────┐                      │
-│  │ MANUAL   │    │  SNOWFLAKE   │◄── Snowflake Cortex  │
-│  │ANALYTICS │    │  LLM MODULE  │    REST API           │
+│  │ MANUAL   │    │    CLAUDE    │◄── Anthropic Claude  │
+│  │ANALYTICS │    │  LLM MODULE  │    API                │
 │  │          │    │              │    (external)         │
 │  │• WPM     │    │• Per-slide   │                      │
 │  │• Fillers │    │  prompting   │                      │
@@ -111,10 +111,10 @@
 - Computes per-slide: WPM, filler word count, filler word list, pause count, pause durations, word count, duration, repetition phrases
 - Returns: `Dict[str, SlideMetrics]`
 
-#### Snowflake LLM Module (`app/llm_feedback.py`)
+#### Claude LLM Module (`app/llm_feedback.py`)
 - Accepts: slide-indexed transcript + presentation expectations + full transcript text (from Whisper `text` field)
-- For each slide: constructs prompt with full-presentation context, asks Cortex to focus on that slide
-- Calls Snowflake Cortex REST API
+- For each slide: constructs prompt with full-presentation context, asks Claude to focus on that slide
+- Calls the Claude Messages API
 - Parses structured response into feedback items
 - Returns: `Dict[str, SlideFeedback]`
 
@@ -133,7 +133,7 @@
 4. Gateway ──transcript + timestamps──► Indexer
 5. Indexer ──slide-indexed transcript──► Gateway
 6. Gateway ──slide transcript + expectations──► Manual Analytics
-7. Gateway ──slide transcript + expectations + full text──► LLM Module ──HTTP──► Snowflake Cortex
+7. Gateway ──slide transcript + expectations + full text──► LLM Module ──HTTP──► Claude API
 8. Gateway ──both outputs──► Aggregator
 9. Gateway stores results in-memory
 10. Frontend ──GET──► Gateway ──results──► Frontend
@@ -147,6 +147,6 @@
 | Transcription | Audio bytes | Whisper response JSON | OpenAI Whisper API |
 | Indexing | Word list + slide timestamps | Slide-keyed transcript | None |
 | Manual Analysis | Slide-keyed transcript + expectations | Slide-keyed metrics | None |
-| LLM Analysis | Slide-keyed transcript + expectations + full transcript text | Slide-keyed feedback | Snowflake Cortex API |
+| LLM Analysis | Slide-keyed transcript + expectations + full transcript text | Slide-keyed feedback | Claude API |
 | Aggregation | Slide-keyed transcript + metrics + feedback + expectations + Whisper duration | Combined results | None |
 | Results | Presentation ID | Full results JSON | None |

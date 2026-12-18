@@ -22,7 +22,7 @@ The `docs/` folder is the **single source of truth** for all design decisions, c
 | `docs/PIPELINE.md` | Step-by-step processing flow |
 | `docs/FRONTEND_SPEC.md` | Frontend implementation guide |
 | `docs/SERVICE_MANUAL.md` | Manual analytics module spec |
-| `docs/SERVICE_LLM.md` | Snowflake LLM module spec |
+| `docs/SERVICE_LLM.md` | Claude LLM module spec |
 | `docs/REPO_STRUCTURE.md` | File layout and naming conventions |
 
 ## Absolute Rules
@@ -32,7 +32,7 @@ The `docs/` folder is the **single source of truth** for all design decisions, c
 3. **No invented schemas.** All JSON structures must match `docs/DATA_SCHEMAS.md`.
 4. **No invented features.** If it is not in the docs, do not build it.
 5. **Update docs first.** If system behavior must change, update the relevant doc before changing code.
-6. **Snowflake Cortex required.** All LLM processing uses Snowflake Cortex REST API. No other LLM providers for feedback.
+6. **Claude required.** All LLM processing uses the Claude API (Anthropic). No other LLM providers for feedback.
 7. **Service separation.** Manual analytics and LLM feedback are independent modules. Do not merge them.
 8. **No database.** All state is in-memory. No persistence between server restarts.
 9. **No authentication.** Single-user, no sessions, no accounts.

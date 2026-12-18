@@ -21,7 +21,7 @@ Slide Indexer (maps words → slides via timestamps)
         │
         ├──────────────────────────┐
         ▼                          ▼
-Manual Analytics             Snowflake Cortex
+Manual Analytics             Claude Haiku 5.5
  WPM, fillers, pauses,       REPETITION, HEDGE_STACK,
  repetition phrases,          FALSE_START, SLIDE_READING
  pace classification          (post-validated)
@@ -41,7 +41,7 @@ Manual metrics and LLM feedback run in parallel via `asyncio.gather`. The LLM fl
 
 ## What makes Clara different
 
-**Evidence-grounded LLM feedback.** Before Snowflake Cortex sees a slide, Clara pre-computes cross-slide n-gram repetitions and spoken-vs-slide text similarity. These get injected into the prompt as evidence. After the LLM responds, every claim is post-validated: hallucinated quotes, ungrounded repetition flags, and low-similarity slide reading claims get dropped.
+**Evidence-grounded LLM feedback.** Before Claude sees a slide, Clara pre-computes cross-slide n-gram repetitions and spoken-vs-slide text similarity. These get injected into the prompt as evidence. After the LLM responds, every claim is post-validated: hallucinated quotes, ungrounded repetition flags, and low-similarity slide reading claims get dropped.
 
 **Telemetry, not judgment.** Every output traces back to something observable in the recording. No confidence scores, no subjective ratings, no "try to be more engaging." Clara tells you that you said "kind of" 14 times and hedged 3 words into one sentence on slide 4. What you do with that is up to you.
 
@@ -54,7 +54,7 @@ Manual metrics and LLM feedback run in parallel via `asyncio.gather`. The LLM fl
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS v4, Motion |
 | Backend | Python, FastAPI, Pydantic v2 |
 | Transcription | OpenAI Whisper API (word-level timestamps) |
-| LLM Feedback | Snowflake Cortex (SQL-based inference) |
+| LLM Feedback | Claude Haiku 5.5 (Anthropic API) |
 | PDF Extraction | PyMuPDF (slide text for reading detection) |
 
 ## Features
@@ -98,12 +98,8 @@ The frontend needs Node.js `^20.19.0 || >=22.12.0` (required by Vite 8); `fronte
 | Variable | Purpose |
 |----------|---------|
 | `OPENAI_API_KEY` | Whisper transcription |
-| `SNOWFLAKE_ACCOUNT` | Snowflake account identifier |
-| `SNOWFLAKE_USER` | Snowflake username |
-| `SNOWFLAKE_PASSWORD` | Snowflake password |
-| `SNOWFLAKE_ROLE` | Snowflake role |
-| `SNOWFLAKE_WAREHOUSE` | Snowflake warehouse |
-| `CORTEX_MODEL` | Cortex model name (default: `mistral-large2`) |
+| `ANTHROPIC_API_KEY` | Claude API (LLM feedback, coaching summary, coach chat) |
+| `CLAUDE_MODEL` | Claude model name (default: `claude-haiku-5-5`) |
 
 ## Project structure
 
@@ -115,7 +111,7 @@ backend/
 │   ├── transcriber.py       # OpenAI Whisper client
 │   ├── indexer.py           # Word-to-slide timestamp mapping
 │   ├── manual_analytics.py  # Algorithmic metrics (no LLM)
-│   ├── llm_feedback.py      # Snowflake Cortex + evidence grounding
+│   ├── llm_feedback.py      # Claude client + evidence grounding
 │   ├── aggregator.py        # Merges metrics + feedback
 │   ├── models.py            # Pydantic schemas
 │   └── config.py            # Environment loading

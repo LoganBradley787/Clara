@@ -186,7 +186,7 @@ Two independent analysis paths run **concurrently** on the slide-indexed transcr
 
 **Output:** `Dict[str, SlideMetrics]` — see DATA_SCHEMAS.md §5
 
-### 5b: Snowflake LLM Feedback
+### 5b: Claude LLM Feedback
 
 **Input:** Slide-indexed transcript + expectations + full presentation text
 
@@ -199,7 +199,7 @@ Two independent analysis paths run **concurrently** on the slide-indexed transcr
    - Specific instructions for categories: repetition, clarity, diction, pacing, structure, timing
    - Output format instructions (JSON array of feedback items)
 
-2. Call Snowflake Cortex REST API
+2. Call the Claude Messages API
 
 3. Parse response into structured feedback items
 
@@ -264,7 +264,7 @@ Two independent analysis paths run **concurrently** on the slide-indexed transcr
 | Error | Stage | Behavior |
 |-------|-------|----------|
 | Whisper API failure | transcribing | Set status `failed`, include API error message |
-| Snowflake API failure | analyzing | Set status `failed`, include API error message |
+| Claude API failure | analyzing | Set status `failed`, include API error message |
 | Invalid audio format | transcribing | Set status `failed`, message: "Unsupported audio format" |
 | Empty transcript | indexing | Proceed with empty slides (valid edge case) |
 | LLM returns malformed JSON | analyzing | Retry once, then return empty feedback for that slide (graceful degradation) |
