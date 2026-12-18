@@ -91,6 +91,8 @@ npm run dev
 
 Frontend runs on `http://localhost:5173`, backend on `http://localhost:8000`.
 
+The frontend needs Node.js `^20.19.0 || >=22.12.0` (required by Vite 8); `frontend/.nvmrc` pins Node 24.
+
 ### Environment variables
 
 | Variable | Purpose |
