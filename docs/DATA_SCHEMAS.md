@@ -205,7 +205,7 @@ Output of the Manual Analytics module.
 
 ## 6. LLM Feedback Output (Per Slide)
 
-Output of the Snowflake Cortex LLM module. The LLM catches language-level patterns that regex/counting cannot detect. It does not duplicate deterministic metrics.
+Output of the Claude LLM module. The LLM catches language-level patterns that regex/counting cannot detect. It does not duplicate deterministic metrics.
 
 ```json
 {

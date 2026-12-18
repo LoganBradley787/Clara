@@ -10,10 +10,10 @@ Built for HooHacks 2026. Targets the Education track and the Snowflake API spons
 
 - Record a presentation (audio + slide navigation) and transcribe it
 - Compute objective speaking metrics per slide: WPM, filler words, pauses, repetition
-- Generate structured, specific LLM feedback per slide using Snowflake Cortex
+- Generate structured, specific LLM feedback per slide using Claude
 - Display slide-by-slide telemetry in a clean, information-dense UI
 - Support async development between a frontend agent (Cursor) and backend agent (Claude Code)
-- Use Snowflake API as the LLM provider (sponsor requirement)
+- Use the Claude API as the LLM provider
 
 ## Non-Goals
 
@@ -45,7 +45,7 @@ FastAPI Server
     ├── OpenAI Whisper API (transcription)
     ├── Slide Indexer (maps transcript to slides)
     ├── Manual Analytics Module (objective metrics)
-    ├── Snowflake Cortex Module (LLM feedback)
+    ├── Claude Module (LLM feedback)
     └── Aggregator (combines outputs)
     │
     │ GET /api/presentations/{id}/results
@@ -64,7 +64,7 @@ All processing runs within a single FastAPI application, organized as internal m
 | `transcriber` | Calls OpenAI Whisper API, returns raw transcript |
 | `indexer` | Maps Whisper word-level timestamps to slide boundaries |
 | `manual_analytics` | Computes WPM, fillers, pauses, repetition per slide |
-| `llm_feedback` | Calls Snowflake Cortex REST API for per-slide feedback |
+| `llm_feedback` | Calls the Claude API for per-slide feedback |
 | `aggregator` | Merges manual metrics + LLM feedback into final output |
 
 ## Processing Pipeline
@@ -75,13 +75,13 @@ All processing runs within a single FastAPI application, organized as internal m
 4. Audio sent to OpenAI Whisper API → word-level transcript
 5. Indexer maps words to slides using slide-switch timestamps
 6. Manual analytics processes each slide's words independently
-7. Snowflake Cortex processes each slide with full-presentation context
+7. Claude processes each slide with full-presentation context
 8. Aggregator merges both outputs into slide-indexed JSON
 9. Frontend polls for results, then renders slide-by-slide telemetry
 
 ## Constraints
 
-- **Snowflake API required**: All LLM processing must go through Snowflake Cortex REST API
+- **Claude API required**: All LLM processing must go through the Claude API
 - **No database**: All state is in-memory; results exist only until server restart
 - **No auth**: Single-user, no sessions
 - **Single audio file**: Complete recording uploaded after presentation ends
@@ -110,7 +110,7 @@ Slide Timestamps ─────────────────────
                               Slide-Indexed Transcript
                               ┌───────┴───────┐
                               ▼               ▼
-                     Manual Analytics    Snowflake Cortex
+                     Manual Analytics    Claude Haiku 5.5
                      (metrics JSON)      (feedback JSON)
                               └───────┬───────┘
                                       ▼
@@ -135,5 +135,5 @@ Slide Timestamps ─────────────────────
 - Audio receipt and Whisper transcription
 - Transcript-to-slide mapping
 - Algorithmic metric computation
-- LLM prompt construction and Snowflake API calls
+- LLM prompt construction and Claude API calls
 - Result aggregation and serving

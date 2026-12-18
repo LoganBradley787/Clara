@@ -16,7 +16,7 @@ clara/
 │   ├── PIPELINE.md            # Step-by-step processing flow
 │   ├── FRONTEND_SPEC.md       # Frontend implementation guide
 │   ├── SERVICE_MANUAL.md      # Manual analytics module spec
-│   ├── SERVICE_LLM.md         # Snowflake LLM module spec
+│   ├── SERVICE_LLM.md         # Claude LLM module spec
 │   └── REPO_STRUCTURE.md      # This file
 │
 ├── frontend/
@@ -67,7 +67,7 @@ clara/
 │   │   ├── transcriber.py       # OpenAI Whisper API client
 │   │   ├── indexer.py           # Slide-timestamp word mapping
 │   │   ├── manual_analytics.py  # Objective metrics computation
-│   │   ├── llm_feedback.py      # Snowflake Cortex client
+│   │   ├── llm_feedback.py      # Claude client
 │   │   ├── aggregator.py        # Merges metrics + feedback
 │   │   ├── models.py            # Pydantic models for all schemas
 │   │   └── config.py            # Environment variable loading
@@ -75,7 +75,8 @@ clara/
 │       ├── __init__.py
 │       ├── test_indexer.py
 │       ├── test_manual_analytics.py
-│       └── test_aggregator.py
+│       ├── test_aggregator.py
+│       └── test_llm_feedback.py
 │
 ├── claude.md                    # Instructions for Claude Code agent
 ├── .gitignore
@@ -121,7 +122,7 @@ clara/
 - `app/main.py` — FastAPI app initialization, CORS middleware, route inclusion
 - `app/gateway.py` — API routes and pipeline orchestration
 - `app/models.py` — Pydantic models for all request/response schemas (derived from DATA_SCHEMAS.md)
-- `app/config.py` — loads env vars for OpenAI and Snowflake
+- `app/config.py` — loads env vars for OpenAI and Claude
 
 **Dependencies (`requirements.txt`):**
 ```
@@ -129,7 +130,7 @@ fastapi>=0.104
 uvicorn>=0.24
 python-multipart>=0.0.6
 openai>=1.0
-snowflake-connector-python>=3.0
+anthropic>=2.22
 requests>=2.31
 pydantic>=2.0
 python-dotenv>=1.0
@@ -138,12 +139,8 @@ python-dotenv>=1.0
 **Environment variables (`.env.example`):**
 ```
 OPENAI_API_KEY=sk-...
-SNOWFLAKE_ACCOUNT=...
-SNOWFLAKE_USER=...
-SNOWFLAKE_PASSWORD=...
-SNOWFLAKE_ROLE=...
-SNOWFLAKE_WAREHOUSE=...
-CORTEX_MODEL=mistral-large2
+ANTHROPIC_API_KEY=sk-ant-...
+CLAUDE_MODEL=claude-haiku-5-5
 ```
 
 ---
@@ -201,7 +198,7 @@ You are building the backend for Clara, a presentation telemetry platform.
 
 Key references:
 - docs/SERVICE_MANUAL.md — manual analytics module spec
-- docs/SERVICE_LLM.md — Snowflake LLM module spec
+- docs/SERVICE_LLM.md — Claude LLM module spec
 - docs/API_SPEC.md — all API contracts (do not deviate)
 - docs/DATA_SCHEMAS.md — data structures for Pydantic models
 - docs/PIPELINE.md — processing pipeline implementation guide
@@ -211,7 +208,7 @@ Rules:
 - Pydantic models must match DATA_SCHEMAS.md exactly
 - API endpoints must match API_SPEC.md exactly
 - Use OpenAI Whisper API for transcription (not local whisper)
-- Use Snowflake Cortex REST API for LLM feedback
+- Use the Claude API for LLM feedback
 - All state is in-memory (dict), no database
 - No authentication
 - CORS must allow frontend origin (http://localhost:5173)
@@ -234,7 +231,7 @@ Rules:
 
 1. Read `PIPELINE.md` first — this defines the processing flow
 2. Read `SERVICE_MANUAL.md` — implement the manual analytics module
-3. Read `SERVICE_LLM.md` — implement the Snowflake LLM module
+3. Read `SERVICE_LLM.md` — implement the Claude LLM module
 4. Read `API_SPEC.md` — implement endpoints exactly as specified
 5. Read `DATA_SCHEMAS.md` — create Pydantic models from these schemas
 6. Follow `REPO_STRUCTURE.md` for file placement
